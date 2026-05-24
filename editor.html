@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>打表编辑 - OI 打表机</title>
+    <style>
+        *{box-sizing:border-box;font-family:system-ui}
+        body{max-width:900px;margin:30px auto;padding:0 20px;background:#f7f8fa}
+        h1{color:#2c3e50;margin-bottom:20px}
+        .section{background:white;padding:20px;border-radius:12px;margin-bottom:16px;box-shadow:0 2px 8px #00000007}
+        label{display:block;margin-bottom:6px;font-weight:500;color:#34495e}
+        input,textarea{width:100%;padding:10px 12px;border:1px solid #ddd;border-radius:8px;font-size:15px}
+        textarea{height:120px;resize:vertical}
+        button{padding:12px 22px;background:#27ae60;color:white;border:none;border-radius:10px;font-size:16px;cursor:pointer}
+        button:hover{background:#219653}
+        .output{margin-top:20px;padding:16px;background:#ecf0f1;border-radius:10px;min-height:60px;white-space:pre-wrap}
+        .error{color:#e74c3c;font-weight:600}
+        .title{font-size:17px;margin-bottom:10px;color:#2c3e50}
+    </style>
+</head>
+<body>
+    <h1>⚙️ 打表编辑</h1>
+
+    <div class="section">
+        <div class="title">1. 定义全局量（选填）</div>
+        <input id="consts" placeholder="例如：n=1e10+7, a[1005], mod=1e9+7">
+    </div>
+
+    <div class="section">
+        <div class="title">2. 循环边界（必填）</div>
+        <input id="start" placeholder="起始值" value="1">
+        <br><br>
+        <input id="end" placeholder="结束值" value="10">
+    </div>
+
+    <div class="section">
+        <div class="title">3. 循环步长（必填）</div>
+        <input id="step" placeholder="步长" value="1">
+    </div>
+
+    <div class="section">
+        <div class="title">4. 自定义打表逻辑（选填）</div>
+        <textarea id="code" placeholder="不填默认输出循环变量 i
+支持：i, print(x), isp(x), if/else, 数组, 变量
+示例：if(isp(i))print(i);"></textarea>
+        <div style="margin-top:8px;font-size:13px;color:#7f8c8d">
+            内置函数：isp(i) = 判断质数<br>
+            输出函数：print(x) = 加入结果表
+        </div>
+    </div>
+
+    <button onclick="run()">▶️ 运行打表</button>
+
+    <div class="output" id="out"></div>
+
+<script>
+// 质数判断
+function isp(x) {
+    x = Number(x);
+    if(x<=1)return false;if(x===2)return true;if(x%2===0)return false;
+    for(let i=3;i*i<=x;i+=2)if(x%i===0)return false;
+    return true;
+}
+
+// 安全执行 + 数组越界保护
+function safeGet(obj,idx){
+    if(!Array.isArray(obj))throw new Error("RE：不是数组");
+    if(idx<0||idx>=obj.length)throw new Error("RE：数组越界");
+    return obj[idx];
+}
+function safeSet(obj,idx,val){
+    if(!Array.isArray(obj))throw new Error("RE：不是数组");
+    if(idx<0||idx>=obj.length)throw new Error("RE：数组越界");
+    obj[idx]=val;
+}
+
+// 主运行函数
+function run(){
+    const out=document.getElementById("out");
+    const res=[];
+    function print(x){res.push(Number(x));}
+
+    try{
+        // 读取输入
+        const consts=document.getElementById("consts").value.trim();
+        const L=Number(document.getElementById("start").value||1);
+        const R=Number(document.getElementById("end").value||10);
+        const st=Number(document.getElementById("step").value||1);
+        let code=document.getElementById("code").value.trim()||"print(i);";
+
+        // 全局环境
+        const env={print,isp,safeGet,safeSet};
+        const varCtx={};
+
+        // 解析全局常量
+        if(consts){
+            const lines=consts.split(/[,;]/).map(s=>s.trim()).filter(Boolean);
+            for(let s of lines){
+                if(s.includes("[")){
+                    const name=s.match(/^\w+/)[0];
+                    const sz=Number(s.match(/\[(\d+)\]/)[1]);
+                    varCtx[name]=new Array(sz).fill(0);
+                }else if(s.includes("=")){
+                    const [k,v]=s.split("=").map(x=>x.trim());
+                    varCtx[k]=eval(v);
+                }else{
+                    varCtx[s]=0;
+                }
+            }
+        }
+
+        // 构建循环
+        const loopCode=`
+        for(let i=${L};i<=${R};i+=${st}){
+            with(varCtx){
+                ${code}
+            }
+        }`;
+
+        // 执行
+        eval(loopCode);
+
+        // 输出
+        out.textContent="["+res.join(", ")+"]";
+        out.className="output";
+
+    }catch(e){
+        let msg=e.message;
+        if(msg.includes("Illegal"))msg="CE：语法错误";
+        else if(msg.includes("越界"))msg="RE：数组越界";
+        else if(msg.includes("undefined"))msg="CE：变量未定义";
+        out.textContent="错误："+msg;
+        out.className="output error";
+    }
+}
+
+// 模版自动填充
+window.onload=()=>{
+    const url=new URLSearchParams(location.search);
+    const t=url.get("template");
+    if(t==="range"){
+        document.getElementById("code").value="print(i);";
+    }
+    if(t==="prime"){
+        document.getElementById("code").value="if(isp(i))print(i);";
+    }
+};
+</script>
+</body>
+</html>
